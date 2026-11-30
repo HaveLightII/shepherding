@@ -238,11 +238,13 @@
         }
 
         #bottomButtons {
+            --edge-gap: 20px;
+            position: relative;
             display: flex;
             align-items: stretch;
             justify-content: center;
             gap: 12px;
-            padding: 10px 20px;
+            padding: 10px var(--edge-gap);
             max-width: 800px;
             margin: 0 auto;
         }
@@ -254,12 +256,15 @@
             justify-content: center;
             gap: 6px;
             flex: 1 1 auto;
+            min-width: 0;
             max-width: 220px;
             background: none;
             border: 1px solid var(--accent-gold);
             border-radius: 999px;
             color: var(--accent-gold);
+            font-family: inherit;
             font-size: 0.95rem;
+            white-space: nowrap;
             padding: 8px 14px;
             cursor: pointer;
         }
@@ -268,9 +273,92 @@
             opacity: 0.85;
         }
 
+        .navButton[hidden] {
+            display: none;
+        }
+
+        .navButton[aria-pressed="true"] {
+            background-color: var(--accent-gold);
+            color: var(--content-bg);
+        }
+
         .navIcon {
             font-size: 1.1rem;
             line-height: 1;
+        }
+
+        .navIcon svg {
+            display: block;
+            width: 1em;
+            height: 1em;
+        }
+
+        .navLabel {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #fullscreenBtn[aria-pressed="false"] .exitPath,
+        #fullscreenBtn[aria-pressed="true"] .enterPath {
+            display: none;
+        }
+
+        #sectionMenu {
+            position: absolute;
+            right: var(--edge-gap);
+            bottom: calc(100% + 11px);
+            display: none;
+            flex-direction: column;
+            width: max-content;
+            max-width: min(calc(100% - 2 * var(--edge-gap)), 420px);
+            max-height: min(60vh, 480px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            background-color: var(--content-bg);
+            color: var(--text-color);
+            border: 1px solid var(--track-color);
+            border-radius: 10px;
+            padding: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        #sectionMenu.open {
+            display: flex;
+        }
+
+        .sectionItem {
+            flex-shrink: 0;
+            background: none;
+            border: none;
+            border-radius: 6px;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            padding: 10px 12px;
+        }
+
+        button.sectionItem {
+            cursor: pointer;
+        }
+
+        button.sectionItem:hover {
+            background-color: var(--track-color);
+        }
+
+        .sectionItem[aria-current="true"] {
+            color: var(--title-color);
+            font-weight: 700;
+        }
+
+        @media (max-width: 400px) {
+            #bottomButtons {
+                --edge-gap: 12px;
+                gap: 8px;
+            }
+
+            .navButton {
+                padding: 8px 10px;
+            }
         }
 
         #chapterButtonWrap {
@@ -326,11 +414,25 @@
     <div id="bottomBar">
         <div id="progressTrack"><div id="progressFill"></div></div>
         <div id="bottomButtons">
+            <button id="fullscreenBtn" class="navButton" aria-label="切換全螢幕" aria-pressed="false">
+                <span class="navIcon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path class="enterPath" d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"></path>
+                        <path class="exitPath" d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"></path>
+                    </svg>
+                </span>
+                <span class="navLabel">全螢幕</span>
+            </button>
             <div id="chapterButtonWrap" class="navButton">
                 <span class="navIcon" aria-hidden="true">&#9776;</span>
                 <span class="navLabel">切換篇目</span>
                 <select id="chapterSelect" aria-label="切換篇目"></select>
             </div>
+            <button id="sectionBtn" class="navButton" aria-label="跳到段落" aria-expanded="false" aria-controls="sectionMenu">
+                <span class="navIcon" aria-hidden="true">&#182;</span>
+                <span class="navLabel">段落</span>
+            </button>
+            <nav id="sectionMenu" aria-label="段落"></nav>
         </div>
     </div>
 
@@ -527,21 +629,103 @@
             }, { passive: true });
         }
 
-        function initMoreMenu() {
-            const moreBtn = document.getElementById('moreBtn');
-            const extra = document.getElementById('toolbarExtra');
+        function initPopup(button, popup, onOpen) {
+            const setOpen = (isOpen) => {
+                popup.classList.toggle('open', isOpen);
+                button.setAttribute('aria-expanded', String(isOpen));
+                if (isOpen && onOpen) {
+                    onOpen();
+                }
+            };
 
-            moreBtn.addEventListener('click', (event) => {
-                event.stopPropagation();
-                const isOpen = extra.classList.toggle('open');
-                moreBtn.setAttribute('aria-expanded', String(isOpen));
-            });
+            button.addEventListener('click', () => setOpen(!popup.classList.contains('open')));
 
             document.addEventListener('click', (event) => {
-                if (!extra.contains(event.target) && event.target !== moreBtn) {
-                    extra.classList.remove('open');
-                    moreBtn.setAttribute('aria-expanded', 'false');
+                if (!popup.contains(event.target) && !button.contains(event.target)) {
+                    setOpen(false);
                 }
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    setOpen(false);
+                }
+            });
+
+            return setOpen;
+        }
+
+        function initSectionMenu() {
+            const button = document.getElementById('sectionBtn');
+            const menu = document.getElementById('sectionMenu');
+
+            const renderItems = () => {
+                const edgeOffset = menu.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right;
+                menu.style.right = `${edgeOffset}px`;
+
+                const headings = [...document.querySelectorAll('#textBody .heading-block')]
+                    .filter((heading) => !/^\d+$/.test(heading.textContent));
+                const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+                const readingLine = window.innerHeight / 3;
+                let currentItem = null;
+                menu.innerHTML = '';
+
+                headings.forEach((heading) => {
+                    const item = document.createElement('button');
+                    item.className = 'sectionItem';
+                    item.textContent = heading.textContent;
+                    item.addEventListener('click', () => {
+                        heading.scrollIntoView({ behavior, block: 'start' });
+                        setOpen(false);
+                    });
+
+                    if (heading.getBoundingClientRect().top <= readingLine) {
+                        currentItem = item;
+                    }
+
+                    menu.appendChild(item);
+                });
+
+                if (headings.length === 0) {
+                    const emptyNote = document.createElement('span');
+                    emptyNote.className = 'sectionItem';
+                    emptyNote.textContent = '本篇沒有小標題';
+                    menu.appendChild(emptyNote);
+                }
+
+                if (currentItem) {
+                    currentItem.setAttribute('aria-current', 'true');
+                    menu.scrollTop = currentItem.offsetTop - (menu.clientHeight - currentItem.offsetHeight) / 2;
+                }
+            };
+
+            const setOpen = initPopup(button, menu, renderItems);
+        }
+
+        function initFullscreen() {
+            const button = document.getElementById('fullscreenBtn');
+            const root = document.documentElement;
+            const requestFullscreen = root.requestFullscreen || root.webkitRequestFullscreen;
+            const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+            const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+            if (!requestFullscreen || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+                button.hidden = true;
+                return;
+            }
+
+            button.addEventListener('click', () => {
+                if (isFullscreen()) {
+                    exitFullscreen.call(document);
+                } else {
+                    requestFullscreen.call(root);
+                }
+            });
+
+            ['fullscreenchange', 'webkitfullscreenchange'].forEach((eventName) => {
+                document.addEventListener(eventName, () => {
+                    button.setAttribute('aria-pressed', String(isFullscreen()));
+                });
             });
         }
 
@@ -571,7 +755,9 @@
             updateToolbarHeight();
             window.addEventListener('resize', updateToolbarHeight);
             initScrollHide();
-            initMoreMenu();
+            initPopup(document.getElementById('moreBtn'), document.getElementById('toolbarExtra'));
+            initSectionMenu();
+            initFullscreen();
         }
 
         window.addEventListener('pageshow', (event) => {
