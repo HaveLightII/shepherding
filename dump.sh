@@ -26,8 +26,8 @@ with open(fileName, 'r', encoding='utf-8') as f:
 
 cleanedLines = [re.sub(r'background\s*image', '', line, flags=re.IGNORECASE) for line in rawLines]
 
-# 移除開頭因清除 background image 而變成空白的行
-while cleanedLines and not cleanedLines[0].strip():
+# 移除開頭因清除 background image 而變成空白的行，以及排在題號之前的頁碼
+while cleanedLines and (not cleanedLines[0].strip() or cleanedLines[0].strip().isdigit()):
     cleanedLines.pop(0)
 
 resText = f'{cleanedLines.pop(0)}\n\n{cleanedLines.pop(0)}\n\n'

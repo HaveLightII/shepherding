@@ -61,7 +61,8 @@ def cleanDumpedText(rawTxtFile: Path) -> str:
 
     cleanedLines = [re.sub(r"background\s*image", "", line, flags=re.IGNORECASE) for line in rawLines]
 
-    while cleanedLines and not cleanedLines[0].strip():
+    # 移除開頭的空白行，以及排在題號之前的頁碼
+    while cleanedLines and (not cleanedLines[0].strip() or cleanedLines[0].strip().isdigit()):
         cleanedLines.pop(0)
 
     resText = f"{cleanedLines.pop(0)}\n\n{cleanedLines.pop(0)}\n\n"
