@@ -35,8 +35,8 @@
 | `index.html` | GitHub Pages 緩衝期版本：內容與 `site/index.html` 相同，只多了搬家提示列與舊書籤的格式轉換 |
 | `tools/buildCsv.py` | 把 `data/` 合併成 `export/data.csv` |
 | `tools/csvToXlsx.py` | 把 CSV 轉成每格都是純文字的 xlsx，供 rclone 匯入成 Google 試算表 |
-| `tools/test/` | 閱讀網頁的自動測試 |
-| `src-tauri/` | Tauri 2 專案：把 `site/index.html` 包成 Linux 桌面程式（`.deb`）與 Android App（`.apk`） |
+| `tools/test/` | 閱讀網頁（`run.mjs`）與 App 頁面（`app.mjs`）的自動測試 |
+| `src-tauri/` | Tauri 2 專案：Linux 桌面程式（`.deb`）與 Android App（`.apk`），頁面是 `src-tauri/index.html` |
 | `dumpAll.py` | 批次下載、轉檔全部系列到 `data/`（`AXX_XXs.txt`，系列 01 至 06，每系列 16 篇），是資料試算表的來源 |
 | `dump.sh` | 下載單篇的 shell 腳本 |
 | `title.py` | 舊版的進度腳本，用來改 `config.json`；`config.json` 已移除，這支腳本不再有作用 |
@@ -159,14 +159,32 @@ SITE_DIR=. node tools/test/run.mjs
 
 ## 桌面與 Android App
 
-`src-tauri/` 是 Tauri 2 專案，把 `site/index.html` 包成 Linux 桌面程式與 Android App。App 沒有另外維護一份網頁：`tauri.conf.json` 的 `frontendDist` 直接指向 `../site/index.html`，建置時內嵌進執行檔，`site/index.html` 本身不會被改動。
+`src-tauri/` 是 Tauri 2 專案，把閱讀網頁包成 Linux 桌面程式與 Android App。0.2.0 起 App 用自己的一份頁面 `src-tauri/index.html`：以 `site/index.html` 為底改寫，建置時內嵌進執行檔。兩份各自維護，`site/index.html` 之後若有修改，要自行把需要的部分搬過來。
 
-- App 與網站讀同一份設定試算表與資料試算表，進度照常只改設定試算表，不必重建 App。`site/index.html` 換版時才需要重建。
-- 書籤、個人設定與上次讀到的內容存在 App 自己的資料裡，與瀏覽器裡的網站互不相通。
-- App 不使用 Tauri 的原生命令，也沒有 capability。`tauri.conf.json` 另外套了一份內容安全政策（CSP）：指令碼只允許內建頁面本身，連線只允許 `https:`。
-- 設定試算表的 `redirect` 在 App 裡同樣生效，App 會改開那個網址。
+App 與網站讀同一份設定試算表與資料試算表，進度照常只改設定試算表，不必重建 App。與網站不同的地方：
+
+- **設定與資料存在 App 的私有目錄**：`offline/config.csv` 與 `offline/data.json`。桌面版在 `~/.local/share/io.github.havelightii.shepherding/` 底下，Android 版在 App 自己的內部儲存空間，其他 App 讀不到，移除 App 時一併刪除。讀寫由 `src-tauri/src/lib.rs` 的兩個命令 `store_read`、`store_write` 負責，只接受這兩個檔名。書籤與個人設定仍存在 WebView 的 localStorage。
+- **第一次開啟**（私有目錄還沒有資料）：連線讀設定與資料並存檔，顯示本週進度。連不上就顯示錯誤與「重新載入」。
+- **之後每次開啟只連線讀設定**：讀到就顯示本週進度；設定裡 `data` 那一列的試算表 ID、gid 或版本字串與存檔不同時，才重新下載那一份資料。版本字串留白在網站代表每次都下載，在 App 則是下載過一次就不再下載，所以資料有更新時一定要改版本字串。
+- **讀不到設定**：不顯示本週進度，直接顯示篇題列表，內容取自私有目錄；列表不會有置頂的「本週進度」，選單「更多」裡也沒有這一項。連線失敗會再試一次；連線沒有回應時（例如開著 VPN 卻沒有網路）等 6 秒逾時就直接進列表，不再重試。
+- **個人設定的「不主動連網」**：勾選後開啟時完全不連線，直接顯示篇題列表。
+- **選單「更多 → 連線更新」**：不論有沒有勾「不主動連網」，立刻連線並重新下載設定與全部資料。
+- **返回**：除了篇題列表以外，返回一律退回上一層（對話框、選單、個人設定、內文都是），在篇題列表才離開 App。Android 的返回鍵由 `MainActivity.kt` 呼叫頁面的 `window.appBack()` 決定，不靠 WebView 的瀏覽紀錄；剛開啟、還沒碰過畫面時紀錄是空的，只靠紀錄的話會從本週進度直接離開。
+- 從 0.1.0 升級時，原本存在 localStorage 的設定與資料會在第一次開啟時搬進私有目錄，不必重新下載。
+- App 從背景回到前景時不會重新讀設定；要更新請完全關閉後再開，或用「連線更新」。
+
+其他說明：
+
+- `tauri.conf.json` 套了一份內容安全政策（CSP）：指令碼只允許內建頁面本身，連線只允許 `https:` 與 Tauri 自己的 IPC。App 沒有 capability，除了上面兩個自訂命令以外不使用 Tauri 的原生命令。
+- 設定試算表的 `redirect` 在 App 裡同樣生效，讀到設定時 App 會改開那個網址。
 - 桌面版的套件名稱與執行檔是 `shepherding`，選單裡顯示的名稱「牧養材料」寫在 `src-tauri/linux/shepherding.desktop`；Android 版顯示的名稱寫在 `src-tauri/gen/android/app/src/main/res/values/strings.xml`。
-- Android 原生專案 `src-tauri/gen/android/` 已納入儲存庫，不需要再初始化。其中 `MainActivity.kt`、`AndroidManifest.xml`、`themes.xml` 與 `strings.xml` 改過：網頁本身不會避開系統列，所以由原生端把網頁縮進狀態列、導覽列、瀏海與螢幕鍵盤以外的範圍，系統列固定為黑底。重新初始化會蓋掉這些修改。
+- Android 原生專案 `src-tauri/gen/android/` 已納入儲存庫，不需要再初始化。其中 `MainActivity.kt`、`AndroidManifest.xml`、`themes.xml` 與 `strings.xml` 改過：網頁本身不會避開系統列，所以由原生端把網頁縮進狀態列、導覽列、瀏海與螢幕鍵盤以外的範圍，系統列固定為黑底；返回鍵的處理也在 `MainActivity.kt`。另外 WebView 的文字縮放固定為 100%，不跟隨系統字級：版面是固定尺寸設計，系統字級大於 1 時 WebView 只會放大文字，題號欄會壓到篇題、標題列會被裁切，閱讀字體請用個人設定的「字體大小」調整。重新初始化會蓋掉這些修改。
+
+App 頁面的啟動流程與返回有自動測試（用 Chrome 執行，私有目錄以 localStorage 代替，不會連到線上）：
+
+```sh
+node tools/test/app.mjs
+```
 
 ### 建置環境
 
@@ -186,14 +204,14 @@ cd src-tauri
 cargo tauri build
 ```
 
-成品在 `src-tauri/target/release/bundle/deb/shepherding_0.1.0_amd64.deb`。
+成品在 `src-tauri/target/release/bundle/deb/shepherding_0.2.0_amd64.deb`。
 
 ### 建置 .apk
 
 ```sh
 cd src-tauri
 cargo tauri android build --apk --target aarch64
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --v4-signing-enabled false --out ../dist/shepherding_0.1.0_arm64-v8a.apk gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --v4-signing-enabled false --out ../dist/shepherding_0.2.0_arm64-v8a.apk gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
 ```
 
 - 第 2 行：只建置 ARM64-v8a 的 release APK，產物未簽章，不能直接安裝。輸出檔名雖然有 `universal`，裡面只含這一種 ABI。

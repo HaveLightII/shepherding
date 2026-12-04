@@ -1,6 +1,6 @@
 [package]
 name = "shepherding"
-version = "0.1.0"
+version = "0.2.0"
 description = "牧養材料閱讀 App"
 authors = ["HaveLightII"]
 edition = "2021"
