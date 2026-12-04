@@ -908,9 +908,95 @@
                 animation-duration: 0.01s;
             }
         }
+
+        /* 搬家提示列：緩衝期間顯示在最上方，#app 改為填滿剩下的高度 */
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        #app {
+            flex: 1 1 0;
+            width: 100%;
+            height: auto;
+            min-height: 0;
+        }
+
+        #moveNotice {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 4px 2px 4px 10px;
+            background: #272d33;
+            color: #dedede;
+            font: 13px/1.4 Roboto, "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        }
+
+        #moveNotice[hidden] {
+            display: none;
+        }
+
+        #moveNotice span {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        #moveNotice a {
+            flex: none;
+            padding: 3px 10px;
+            border-radius: 3px;
+            background: #b28145;
+            color: #ffffff;
+            text-decoration: none;
+        }
+
+        #moveNotice button {
+            flex: none;
+            width: 34px;
+            height: 26px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            font: inherit;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
+
+    <div id="moveNotice" role="note">
+        <span>本站一段時間後將完全改用新網址</span>
+        <a href="https://shepherding.shareuser-se7510.workers.dev/">前往新網址</a>
+        <button type="button" id="moveNoticeClose" aria-label="關閉提示">×</button>
+    </div>
+    <script>
+        (() => {
+            const notice = document.getElementById('moveNotice');
+            const closedKey = 'moveNoticeClosed';
+            try {
+                notice.hidden = sessionStorage.getItem(closedKey) === '1';
+            } catch (error) {
+                notice.hidden = false;
+            }
+            document.getElementById('moveNoticeClose').addEventListener('click', () => {
+                notice.hidden = true;
+                try {
+                    sessionStorage.setItem(closedKey, '1');
+                } catch (error) {
+                    /* 無法儲存時，重新整理後會再顯示 */
+                }
+                window.dispatchEvent(new Event('resize'));
+            });
+        })();
+    </script>
 
     <div id="app" data-theme="4">
         <section class="screen" id="bootScreen">
