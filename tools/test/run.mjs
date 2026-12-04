@@ -4,10 +4,13 @@
  * 用法：
  *     node tools/test/run.mjs            全部執行
  *     node tools/test/run.mjs 排程 04    只執行名稱含這些字的項目
+ *     SITE_DIR=. node tools/test/run.mjs 改測根目錄的 index.html
  *
  * 需要 node 22 以上、/usr/bin/google-chrome、python3。截圖輸出到系統暫存目錄的 shepherdingTest/out。
+ * 測試資料取自 data/；沒有這個資料夾時改為下載線上的資料試算表。
  */
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { launch, serve, sleep, REPO, WORK, SITE_URL } from './cdp.mjs';
@@ -16,8 +19,21 @@ const CONFIG_ID = /CONFIG_SHEET_ID = '([^']+)'/.exec(await readFile(path.join(RE
 const DATA_ID = 'TESTDATASHEET000000000000001';
 const DATA2_ID = 'TESTDATASHEET000000000000002';
 const NOTICE = '本套牧養材料，係為幫助聖徒傳揚福音並實行生機牧養而編成。僅供聖徒傳福音與聖徒追求使用，版權屬於台灣福音書房。';
-execFileSync('python3', [path.join(REPO, 'tools/buildCsv.py'), path.join(REPO, 'data'), WORK], { stdio: 'ignore' });
-const dataCsv = await readFile(path.join(WORK, 'data.csv'), 'utf-8');
+/* 測試資料：有 data/ 就用它匯出；沒有就下載線上的資料試算表，兩者內容相同 */
+let dataCsv;
+if (existsSync(path.join(REPO, 'data'))) {
+    execFileSync('python3', [path.join(REPO, 'tools/buildCsv.py'), path.join(REPO, 'data'), WORK], { stdio: 'ignore' });
+    dataCsv = await readFile(path.join(WORK, 'data.csv'), 'utf-8');
+} else {
+    const sheetCsv = async (id) => {
+        const response = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv`);
+        if (!response.ok) throw new Error(`讀不到試算表 ${id}：HTTP ${response.status}`);
+        return response.text();
+    };
+    const liveDataId = /^data,([^,\r\n]+)/m.exec(await sheetCsv(CONFIG_ID))?.[1];
+    if (!liveDataId) throw new Error('線上設定試算表沒有 data 列，請先執行 dumpAll.py 取得 data/');
+    dataCsv = await sheetCsv(liveDataId);
+}
 const only = process.argv.slice(2);
 
 const toCsv = (rows) => `${rows.map((r) => r.map((c) => (/[",\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\r\n')}\r\n`;

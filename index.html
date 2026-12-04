@@ -8,9 +8,6 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <noscript>
-        <meta http-equiv="refresh" content="0; url=https://raw.githubusercontent.com/havelightii/shepherding/refs/heads/main/data/A02_14s.txt">
-    </noscript>
     <!--
         畫面與操作邏輯比照「電子聖經」Android App 的版面配置重建。
         下方 #aospAssets 內的選單圖示、核取方塊與單選鈕圖形取自 Android Open Source Project，
@@ -909,6 +906,17 @@
             }
         }
 
+        /* 啟動畫面的訊息（維護公告、錯誤）可能很長，也可能含換行 */
+        #bootStatus {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        #bootStatus .gbBtn {
+            display: block;
+            margin-top: 16px;
+        }
+
         /* 搬家提示列：緩衝期間顯示在最上方，#app 改為填滿剩下的高度 */
         body {
             display: flex;
@@ -972,6 +980,7 @@
 </head>
 <body>
 
+    <!-- 這個檔是 GitHub Pages 的緩衝期版本：內容與 site/index.html 相同，只多了下面的搬家提示列與舊書籤轉換 -->
     <div id="moveNotice" role="note">
         <span>本站一段時間後將完全改用新網址</span>
         <a href="https://shepherding.shareuser-se7510.workers.dev/">前往新網址</a>
@@ -996,6 +1005,38 @@
                 window.dispatchEvent(new Event('resize'));
             });
         })();
+
+        /* 舊版書籤記的篇目是「系列二 第十四題」這種標題，現在是「2-14」；開啟時轉換一次 */
+        (() => {
+            const digit = (ch) => (ch ? '一二三四五六七八九'.indexOf(ch) + 1 : 0);
+            const toNumber = (text) => {
+                const match = /^(?:([一二三四五六七八九])?(十))?([一二三四五六七八九])?$/.exec(text);
+                return match && text ? (match[2] ? (digit(match[1]) || 1) * 10 : 0) + digit(match[3]) : 0;
+            };
+            /* 這兩篇的篇題在資料試算表裡拆成獨立一段，其後的段落序號要加一 */
+            const splitTitles = ['3-6', '3-11'];
+            try {
+                const marks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
+                let changed = false;
+                marks.forEach((mark) => {
+                    const match = /^系列(\S+)\s+第(\S+)題$/.exec(mark && mark.key);
+                    const series = match ? toNumber(match[1]) : 0;
+                    const chapter = match ? toNumber(match[2]) : 0;
+                    if (series && chapter) {
+                        mark.key = `${series}-${chapter}`;
+                        if (splitTitles.includes(mark.key) && mark.block >= 1) {
+                            mark.block += 1;
+                        }
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    localStorage.setItem('bookmarks', JSON.stringify(marks));
+                }
+            } catch (error) {
+                /* 讀不到或格式不對就不轉換 */
+            }
+        })();
     </script>
 
     <div id="app" data-theme="4">
@@ -1004,7 +1045,7 @@
                 <span class="titleIconBtn" aria-hidden="true">
                     <svg viewBox="0 0 14 16"><path d="M0.7 1.1 13.7 8.6 0.7 16Z" fill="currentColor"></path></svg>
                 </span>
-                <span class="titleText"><span id="toolbarTitle">牧養材料 本週進度 系列二 第十四題 神命定之路</span></span>
+                <span class="titleText">牧養材料</span>
             </header>
             <div class="listView peru">
                 <div class="statusRow" id="bootStatus">載入中…</div>
@@ -1016,28 +1057,35 @@
         (() => {
             'use strict';
 
-            const CONFIG_URL = 'https://raw.githubusercontent.com/HaveLightII/shepherding/refs/heads/main/config.json';
-            const APP_TITLE = '牧養材料';
-            const NOTICE = '本套牧養材料，係為幫助聖徒傳揚福音並實行生機牧養而編成。僅供聖徒傳福音與聖徒追求使用，版權屬於台灣福音書房。';
-            const CREDIT = '感謝台中市召會提供原始檔案。';
-            const BRIEFLY = [
+            const CONFIG_SHEET_ID = '1n95a4eDVsDJakrGYMb9hNrz6JRgGAmOI_znlpQRlJNI';
+            const DEFAULT_TITLE = '牧養材料';
+            const DEFAULT_NOTICE = '本套牧養材料，係為幫助聖徒傳揚福音並實行生機牧養而編成。僅供聖徒傳福音與聖徒追求使用，版權屬於台灣福音書房。';
+            const DEFAULT_CREDIT = '感謝台中市召會提供原始檔案。';
+            const DEFAULT_BRIEFLY = [
                 '每次開啟直接顯示本週進度；按返回鍵或標題列左側的三角形，回到篇題列表。',
                 '內文底部的左、右箭頭，切換同一系列的上一題與下一題。',
                 '長按段落可「標記書籤」或「複製文字」；在書籤列表長按可「刪除書籤」。',
                 '右上角選單提供跳選篇題、全文搜尋、書籤列表、關於與個人設定；「更多」內有本週進度、段落與全螢幕。',
                 '個人設定可更換佈景主題、字體大小，以及是否顯示綱目（小標題）。',
-            ].join('\n\n');
-            const HEADING_PUNCTUATION = ['、', '，', '。', '；', '：', '（', '）', '『', '』'];
+            ];
+            const DEFAULT_SERIES_LABEL = '系列{zh}';
+            const DEFAULT_CHAPTER_LABEL = '第{zh}題';
             const THEME_LIST = [['1', '米黃色'], ['2', '純白色'], ['3', '報紙灰'], ['4', '夜間黑'], ['5', '水藍色']];
             const FONT_SIZE_LIST = [['0.8', '更小'], ['1.0', '一般'], ['1.2', '大字'], ['1.4', '更大'], ['1.6', '次大'], ['1.8', '最大'], ['2.0', '特大']];
             const DEFAULT_THEME = '4';
             const DEFAULT_FONT_SIZE = '1.0';
+            const PREF_STORE_KEYS = { theme: 'theme', fontSize: 'bookFontsize', showOutline: 'showOutline' };
             const LONG_PRESS_MS = 500;
             const TOUCH_SLOP = 10;
             const TOAST_MS = 2000;
-            const FETCH_CONCURRENCY = 6;
             const EXCERPT_LENGTH = 70;
             const SWIPE_FINISH_RATIO = 0.37;
+            const CONFIG_TIMEOUT_MS = 12000;
+            const QUICK_CONFIG_TIMEOUT_MS = 6000;
+            const DATA_TIMEOUT_MS = 40000;
+            const RETRY_DELAYS_MS = [1000, 2500, 5000];
+            const QUICK_RETRY_DELAYS_MS = [800];
+            const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
 
             const ICON_TITLE = '<svg viewBox="0 0 14 16" aria-hidden="true"><path d="M0.7 1.1 13.7 8.6 0.7 16Z" fill="currentColor"/></svg>';
             const ICON_MENU = '<svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="8" cy="2.5" r="1.9"/><circle cx="8" cy="7.5" r="1.9"/><circle cx="8" cy="12.5" r="1.9"/></g></svg>';
@@ -1097,10 +1145,6 @@
                 },
             };
 
-            function withNoCache(url) {
-                return `${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}`;
-            }
-
             function escapeRegExp(text) {
                 return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             }
@@ -1157,23 +1201,24 @@
 
             const prefs = { theme: DEFAULT_THEME, fontSize: DEFAULT_FONT_SIZE, showOutline: true };
 
+            function isTheme(value) {
+                return THEME_LIST.some(([item]) => item === value);
+            }
+
+            function isFontSize(value) {
+                return FONT_SIZE_LIST.some(([item]) => item === value);
+            }
+
+            /* 訪客沒存過的項目，一律跟著設定試算表的預設值 */
             function loadPrefs() {
-                let theme = store.get('theme', null);
-                if (!THEME_LIST.some(([value]) => value === theme)) {
-                    theme = store.get('darkMode', null) === '0' ? '1' : DEFAULT_THEME;
-                }
+                const theme = store.get(PREF_STORE_KEYS.theme, null);
+                const fontSize = store.get(PREF_STORE_KEYS.fontSize, null);
+                const showOutline = store.get(PREF_STORE_KEYS.showOutline, null);
 
-                let fontSize = store.get('bookFontsize', null);
-                if (!FONT_SIZE_LIST.some(([value]) => value === fontSize)) {
-                    const oldScale = parseFloat(store.get('fontScale', DEFAULT_FONT_SIZE)) || 1;
-                    fontSize = FONT_SIZE_LIST.reduce((best, item) => (
-                        Math.abs(item[0] - oldScale) < Math.abs(best[0] - oldScale) ? item : best
-                    ))[0];
-                }
-
-                prefs.theme = theme;
-                prefs.fontSize = fontSize;
-                prefs.showOutline = store.get('showOutline', '1') !== '0';
+                prefs.theme = isTheme(theme) ? theme : settings.defaultTheme;
+                prefs.fontSize = isFontSize(fontSize) ? fontSize : settings.defaultFontSize;
+                prefs.showOutline = showOutline === '1' || showOutline === '0' ? showOutline === '1' : settings.defaultShowOutline;
+                applyPrefs();
             }
 
             function applyPrefs() {
@@ -1181,64 +1226,484 @@
                 app.style.setProperty('--fs', prefs.fontSize);
             }
 
-            function savePrefs() {
-                store.set('theme', prefs.theme);
-                store.set('bookFontsize', prefs.fontSize);
-                store.set('showOutline', prefs.showOutline ? '1' : '0');
+            function savePref(name) {
+                const value = prefs[name];
+                store.set(PREF_STORE_KEYS[name], typeof value === 'boolean' ? (value ? '1' : '0') : value);
                 applyPrefs();
             }
 
-            /* ---------- 篇目與文字檔 ---------- */
+            /* ---------- 讀取試算表 ---------- */
+
+            function sheetCsvUrl(sheetId, gid) {
+                return `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv${gid ? `&gid=${gid}` : ''}`;
+            }
+
+            function wait(ms) {
+                return new Promise((resolve) => setTimeout(resolve, ms));
+            }
+
+            function fetchError(message, retryable) {
+                const error = new Error(message);
+                error.retryable = retryable;
+                return error;
+            }
+
+            async function fetchCsvOnce(url, timeoutMs) {
+                const controller = typeof AbortController === 'function' ? new AbortController() : null;
+                const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : 0;
+                try {
+                    const response = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: controller ? controller.signal : undefined });
+                    if (!response.ok) {
+                        throw fetchError(`HTTP ${response.status}`, response.status === 429 || response.status >= 500);
+                    }
+                    const text = await response.text();
+                    if (/^\s*<(?:!doctype|html)/i.test(text)) {
+                        throw fetchError('回應不是 CSV', false);
+                    }
+                    return text;
+                } catch (error) {
+                    if (error.retryable !== undefined) {
+                        throw error;
+                    }
+                    throw fetchError(error && error.name === 'AbortError' ? '連線逾時' : '無法連線', true);
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+
+            /* 429、5xx、連線失敗與逾時會重試，間隔遞增並加上隨機量，避免同時湧入的訪客一起重試 */
+            async function fetchCsv(sheetId, gid, timeoutMs, delays) {
+                const url = sheetCsvUrl(sheetId, gid);
+                for (let attempt = 0; ; attempt += 1) {
+                    try {
+                        return await fetchCsvOnce(url, timeoutMs);
+                    } catch (error) {
+                        if (!error.retryable || attempt >= delays.length) {
+                            throw error;
+                        }
+                        await wait(delays[attempt] * (0.6 + Math.random() * 0.8));
+                    }
+                }
+            }
+
+            function parseCsv(text) {
+                const rows = [];
+                let row = [];
+                let cell = '';
+                let quoted = false;
+
+                for (let index = text.charCodeAt(0) === 0xfeff ? 1 : 0; index < text.length; index += 1) {
+                    const ch = text[index];
+                    if (quoted) {
+                        if (ch !== '"') {
+                            cell += ch;
+                        } else if (text[index + 1] === '"') {
+                            cell += '"';
+                            index += 1;
+                        } else {
+                            quoted = false;
+                        }
+                    } else if (ch === '"') {
+                        quoted = true;
+                    } else if (ch === ',') {
+                        row.push(cell);
+                        cell = '';
+                    } else if (ch === '\n' || ch === '\r') {
+                        if (ch === '\r' && text[index + 1] === '\n') {
+                            index += 1;
+                        }
+                        row.push(cell);
+                        rows.push(row);
+                        row = [];
+                        cell = '';
+                    } else {
+                        cell += ch;
+                    }
+                }
+                if (cell !== '' || row.length > 0) {
+                    row.push(cell);
+                    rows.push(row);
+                }
+                return rows;
+            }
+
+            function cleanCell(value) {
+                return value === undefined || value === null ? '' : String(value).replace(/\r\n?/g, '\n').trim();
+            }
+
+            function plainCell(value) {
+                return cleanCell(value).normalize('NFKC');
+            }
+
+            function toInt(value) {
+                const text = plainCell(value);
+                return /^\d{1,6}$/.test(text) ? Number(text) : NaN;
+            }
+
+            function normalizeDate(value) {
+                const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(plainCell(value));
+                if (!match || match[2] < 1 || match[2] > 12 || match[3] < 1 || match[3] > 31) {
+                    return '';
+                }
+                return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+            }
+
+            function taipeiToday() {
+                return new Date(Date.now() + TAIPEI_OFFSET_MS).toISOString().slice(0, 10);
+            }
+
+            function toChineseNumeral(num) {
+                const digits = '零一二三四五六七八九';
+                const units = ['', '十', '百', '千'];
+                if (!Number.isInteger(num) || num < 0 || num > 9999) {
+                    return String(num);
+                }
+                if (num < 10) {
+                    return digits[num];
+                }
+
+                const text = String(num);
+                let result = '';
+                let zeroPending = false;
+                for (let index = 0; index < text.length; index += 1) {
+                    const digit = Number(text[index]);
+                    if (digit === 0) {
+                        zeroPending = true;
+                    } else {
+                        result += `${zeroPending ? '零' : ''}${digits[digit]}${units[text.length - 1 - index]}`;
+                        zeroPending = false;
+                    }
+                }
+                return num < 20 ? result.slice(1) : result;
+            }
+
+            function formatLabel(pattern, num) {
+                return pattern.replace(/\{zh\}/g, toChineseNumeral(num)).replace(/\{n\}/g, String(num));
+            }
+
+            /* ---------- 設定 ---------- */
+
+            function defaultSettings() {
+                return {
+                    sources: [],
+                    weekly: null,
+                    schedule: [],
+                    title: DEFAULT_TITLE,
+                    notice: DEFAULT_NOTICE,
+                    credit: DEFAULT_CREDIT,
+                    briefly: DEFAULT_BRIEFLY.slice(),
+                    announcement: '',
+                    maintenance: '',
+                    redirect: '',
+                    seriesLabel: DEFAULT_SERIES_LABEL,
+                    chapterLabel: DEFAULT_CHAPTER_LABEL,
+                    seriesNames: new Map(),
+                    defaultTheme: DEFAULT_THEME,
+                    defaultFontSize: DEFAULT_FONT_SIZE,
+                    defaultShowOutline: true,
+                };
+            }
+
+            let settings = defaultSettings();
+
+            function sheetIdOf(value) {
+                const match = /\/d\/([A-Za-z0-9_-]+)/.exec(value);
+                const id = match ? match[1] : value;
+                return /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : '';
+            }
+
+            /* 只接受 https，且不可轉回本頁，避免無限轉址 */
+            function safeRedirect(value) {
+                if (!/^https:\/\//i.test(value)) {
+                    return '';
+                }
+                try {
+                    const target = new URL(value);
+                    const here = new URL(window.location.href);
+                    if (target.protocol !== 'https:' || (target.origin === here.origin && target.pathname === here.pathname)) {
+                        return '';
+                    }
+                    return target.href;
+                } catch (error) {
+                    return '';
+                }
+            }
+
+            /* 同一個單值 key 重複出現時，取最後一個合法且有填值的列；值不合法或留白一律沿用預設 */
+            function readSettings(csvText) {
+                const result = defaultSettings();
+                const briefly = [];
+                let recognized = 0;
+
+                parseCsv(csvText).forEach((cells) => {
+                    const key = cleanCell(cells[0]).toLowerCase();
+                    const v1 = cleanCell(cells[1]);
+                    const v2 = cleanCell(cells[2]);
+                    const v3 = cleanCell(cells[3]);
+                    const v4 = cleanCell(cells[4]);
+                    recognized += 1;
+
+                    if (key === 'schema') {
+                        return;
+                    }
+                    if (key === 'data') {
+                        const id = sheetIdOf(v1);
+                        const gid = plainCell(v2);
+                        if (id && /^\d*$/.test(gid)) {
+                            result.sources.push({ id, gid, version: v3 });
+                        }
+                    } else if (key === 'weekly') {
+                        const series = toInt(v1);
+                        const chapter = toInt(v2);
+                        if (!Number.isNaN(series) && !Number.isNaN(chapter)) {
+                            result.weekly = { series, chapter, topic: v3 };
+                        }
+                    } else if (key === 'schedule') {
+                        const date = normalizeDate(v1);
+                        const series = toInt(v2);
+                        const chapter = toInt(v3);
+                        if (date && !Number.isNaN(series) && !Number.isNaN(chapter)) {
+                            result.schedule.push({ date, series, chapter, topic: v4 });
+                        }
+                    } else if (key === 'title' || key === 'notice' || key === 'credit' || key === 'announcement' || key === 'maintenance') {
+                        if (v1) {
+                            result[key] = v1;
+                        }
+                    } else if (key === 'briefly') {
+                        if (v1) {
+                            briefly.push(v1);
+                        }
+                    } else if (key === 'redirect') {
+                        const target = safeRedirect(v1);
+                        if (target) {
+                            result.redirect = target;
+                        }
+                    } else if (key === 'serieslabel') {
+                        if (v1) {
+                            result.seriesLabel = v1;
+                        }
+                    } else if (key === 'chapterlabel') {
+                        if (v1) {
+                            result.chapterLabel = v1;
+                        }
+                    } else if (key === 'seriesname') {
+                        const series = toInt(v1);
+                        if (!Number.isNaN(series) && v2) {
+                            result.seriesNames.set(series, v2);
+                        }
+                    } else if (key === 'defaulttheme') {
+                        if (isTheme(plainCell(v1))) {
+                            result.defaultTheme = plainCell(v1);
+                        }
+                    } else if (key === 'defaultfontsize') {
+                        const size = parseFloat(plainCell(v1));
+                        if (Number.isFinite(size) && isFontSize(size.toFixed(1))) {
+                            result.defaultFontSize = size.toFixed(1);
+                        }
+                    } else if (key === 'defaultshowoutline') {
+                        if (plainCell(v1) === '1' || plainCell(v1) === '0') {
+                            result.defaultShowOutline = plainCell(v1) === '1';
+                        }
+                    } else {
+                        recognized -= 1;
+                    }
+                });
+
+                if (briefly.length > 0) {
+                    result.briefly = briefly;
+                }
+                if (recognized === 0) {
+                    throw new Error('設定內容無法辨識');
+                }
+                if (!result.redirect && !result.maintenance && result.sources.length === 0) {
+                    throw new Error('設定缺少 data 列');
+                }
+                return result;
+            }
+
+            function readCachedSettings() {
+                try {
+                    const saved = store.get('configCsv', '');
+                    return saved ? readSettings(saved) : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            /* 設定每次都重新讀；讀不到時退回上次成功的版本，回傳值表示是否用了舊版。
+               已有舊版可用的訪客不必久等，所以逾時較短、只重試一次 */
+            async function loadSettings(cached) {
+                try {
+                    const csvText = cached
+                        ? await fetchCsv(CONFIG_SHEET_ID, '', QUICK_CONFIG_TIMEOUT_MS, QUICK_RETRY_DELAYS_MS)
+                        : await fetchCsv(CONFIG_SHEET_ID, '', CONFIG_TIMEOUT_MS, RETRY_DELAYS_MS);
+                    settings = readSettings(csvText);
+                    store.set('configCsv', csvText);
+                    return false;
+                } catch (error) {
+                    if (!cached) {
+                        throw new Error(`無法讀取設定（${error.message}）`);
+                    }
+                    settings = cached;
+                    return true;
+                }
+            }
+
+            /* ---------- 篇目與內文 ---------- */
 
             let chapters = [];
             let seriesGroups = [];
             let weeklyChapter = null;
             let weeklyTopic = '';
             const chapterByKey = new Map();
-            const blockCache = new Map();
-            const fetchPool = { active: 0, queue: [] };
 
-            function buildChapters(config) {
-                const entries = Object.entries(config.chapters || {});
-                if (entries.length === 0 && config.textFileUrl) {
-                    entries.push([config.title || APP_TITLE, config.textFileUrl]);
+            function chapterKey(series, chapter) {
+                return `${series}-${chapter}`;
+            }
+
+            function parseDataRows(csvText) {
+                const rows = [];
+                parseCsv(csvText).forEach((cells, seq) => {
+                    const series = toInt(cells[0]);
+                    const chapter = toInt(cells[1]);
+                    const text = cleanCell(cells[4]);
+                    if (Number.isNaN(series) || Number.isNaN(chapter) || !text) {
+                        return;
+                    }
+                    const order = plainCell(cells[2]);
+                    rows.push({
+                        series,
+                        chapter,
+                        order: /^\d+(\.\d+)?$/.test(order) ? Number(order) : Infinity,
+                        kind: plainCell(cells[3]).toLowerCase(),
+                        text,
+                        seq,
+                    });
+                });
+                return rows;
+            }
+
+            function readDataCache() {
+                try {
+                    const saved = JSON.parse(store.get('dataCache', 'null'));
+                    return saved && Array.isArray(saved.sources)
+                        ? saved.sources.filter((entry) => entry && typeof entry.csv === 'string')
+                        : [];
+                } catch (error) {
+                    return [];
+                }
+            }
+
+            /* 版本字串相同就用本機快取；留白表示每次都下載。下載失敗時沿用同一份試算表的舊資料 */
+            async function loadSource(source, cached) {
+                const sameSheet = (entry) => entry.id === source.id && entry.gid === source.gid;
+                const exact = source.version ? cached.find((entry) => sameSheet(entry) && entry.version === source.version) : null;
+                if (exact) {
+                    const rows = parseDataRows(exact.csv);
+                    if (rows.length > 0) {
+                        return { entry: exact, rows };
+                    }
                 }
 
-                const parsed = entries.map(([title, url], order) => {
-                    const match = /A(\d+)_(\d+)s\.txt$/.exec(url);
-                    const [seriesLabel, chapterLabel = ''] = title.trim().split(/\s+/);
-                    return {
-                        key: title,
-                        title,
-                        url,
-                        order,
-                        series: match ? Number(match[1]) : Infinity,
-                        chapter: match ? Number(match[2]) : order,
-                        seriesLabel: match ? seriesLabel : '其他',
-                        chapterLabel: match ? chapterLabel : title,
-                    };
+                try {
+                    const csv = await fetchCsv(source.id, source.gid, DATA_TIMEOUT_MS, RETRY_DELAYS_MS);
+                    const rows = parseDataRows(csv);
+                    if (rows.length === 0) {
+                        throw new Error('資料內容無法辨識');
+                    }
+                    return { entry: { id: source.id, gid: source.gid, version: source.version, csv }, rows, fresh: true };
+                } catch (error) {
+                    const old = cached.find(sameSheet);
+                    const rows = old ? parseDataRows(old.csv) : [];
+                    return rows.length > 0 ? { entry: old, rows, stale: true } : { entry: null, rows: [], stale: true, error };
+                }
+            }
+
+            /* 多個來源依序合併；後面的來源若有同一篇，整篇取代前面的 */
+            function buildChapters(rowSets) {
+                const merged = new Map();
+                rowSets.forEach((rows) => {
+                    const incoming = new Map();
+                    rows.forEach((row) => {
+                        const key = chapterKey(row.series, row.chapter);
+                        if (!incoming.has(key)) {
+                            incoming.set(key, { key, series: row.series, chapter: row.chapter, rows: [] });
+                        }
+                        incoming.get(key).rows.push(row);
+                    });
+                    incoming.forEach((item, key) => merged.set(key, item));
                 });
 
-                const sortKey = (item) => item.series * 1000 + item.chapter;
-                const descending = parsed.length > 2 && sortKey(parsed[1]) > sortKey(parsed[2]);
-                parsed.sort((a, b) => (descending ? sortKey(b) - sortKey(a) : sortKey(a) - sortKey(b)) || a.order - b.order);
-
-                chapters = parsed;
+                const numericAcronym = settings.seriesLabel.includes('{n}') && !settings.seriesLabel.includes('{zh}');
+                chapters = Array.from(merged.values()).sort((a, b) => a.series - b.series || a.chapter - b.chapter);
                 seriesGroups = [];
                 chapterByKey.clear();
+
                 chapters.forEach((item) => {
-                    chapterByKey.set(item.key, item);
+                    item.rows.sort((a, b) => (a.order === b.order ? 0 : a.order - b.order) || a.seq - b.seq);
+                    item.topic = '';
+                    item.blocks = item.rows.map((row) => {
+                        if (row.kind === 't' && !item.topic) {
+                            item.topic = row.text;
+                        }
+                        return { text: row.text, heading: row.kind === 't' || row.kind === 'h' };
+                    });
+                    delete item.rows;
+
+                    item.seriesLabel = settings.seriesNames.get(item.series) || formatLabel(settings.seriesLabel, item.series);
+                    item.chapterLabel = formatLabel(settings.chapterLabel, item.chapter);
+                    item.title = `${item.seriesLabel} ${item.chapterLabel}`;
+
                     let group = seriesGroups[seriesGroups.length - 1];
                     if (!group || group.series !== item.series) {
-                        group = { series: item.series, label: item.seriesLabel, acronym: item.seriesLabel.replace(/^系列/, ''), items: [] };
+                        group = {
+                            series: item.series,
+                            label: item.seriesLabel,
+                            acronym: numericAcronym ? String(item.series) : toChineseNumeral(item.series),
+                            items: [],
+                        };
                         seriesGroups.push(group);
                     }
                     item.group = group;
                     group.items.push(item);
+                    chapterByKey.set(item.key, item);
                 });
+            }
 
-                weeklyChapter = chapters.find((item) => item.url === config.textFileUrl) || chapterByKey.get(entries[0][0]);
-                weeklyTopic = config.weeklyTopic || '';
+            /* 回傳值表示是否有來源用了舊資料或讀不到 */
+            async function loadData() {
+                const cached = readDataCache();
+                const loaded = await Promise.all(settings.sources.map((source) => loadSource(source, cached)));
+
+                if (loaded.some((item) => item.fresh)) {
+                    store.set('dataCache', JSON.stringify({ sources: loaded.map((item) => item.entry).filter(Boolean) }));
+                }
+                buildChapters(loaded.map((item) => item.rows));
+
+                if (chapters.length === 0) {
+                    const failed = loaded.find((item) => item.error);
+                    throw new Error(`無法讀取資料（${failed ? failed.error.message : '沒有內容'}）`);
+                }
+                return loaded.some((item) => item.stale);
+            }
+
+            /* 排程以台北時間的今天判斷：取已到期且生效日最晚的一列，沒有才用 weekly，再沒有就用第一篇 */
+            function resolveWeekly() {
+                const today = taipeiToday();
+                const exists = (entry) => chapterByKey.has(chapterKey(entry.series, entry.chapter));
+                let pick = null;
+
+                settings.schedule.forEach((entry) => {
+                    if (entry.date <= today && exists(entry) && (!pick || entry.date >= pick.date)) {
+                        pick = entry;
+                    }
+                });
+                if (!pick && settings.weekly && exists(settings.weekly)) {
+                    pick = settings.weekly;
+                }
+
+                weeklyChapter = pick ? chapterByKey.get(chapterKey(pick.series, pick.chapter)) : chapters[0];
+                weeklyTopic = pick ? pick.topic : '';
             }
 
             function siblingChapter(item, delta) {
@@ -1250,77 +1715,6 @@
 
             function chapterRef(item) {
                 return `${item.group.acronym} ${item.chapter}`;
-            }
-
-            function isHeadingBlock(blockText) {
-                return !HEADING_PUNCTUATION.some((mark) => blockText.includes(mark));
-            }
-
-            function parseBlocks(rawText) {
-                return rawText.split(/\n{2,}/)
-                    .map((block) => block.trim())
-                    .filter(Boolean)
-                    .map((text) => ({ text, heading: isHeadingBlock(text) }));
-            }
-
-            function topicTitle(blocks) {
-                const headings = blocks.filter((block) => block.heading && !/^\d+$/.test(block.text));
-                const named = headings.find((block) => !/^第.+題$/.test(block.text));
-                return (named || headings[0] || { text: '' }).text;
-            }
-
-            async function loadConfig() {
-                const response = await fetch(withNoCache(CONFIG_URL), { cache: 'no-store' });
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}：無法讀取設定檔 config.json`);
-                }
-                return response.json();
-            }
-
-            async function fetchText(url, fresh) {
-                if (!url) {
-                    throw new Error('缺少可載入的文字檔連結');
-                }
-                const response = fresh ? await fetch(withNoCache(url), { cache: 'no-store' }) : await fetch(url);
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}：無法讀取檔案，八成是我搞錯了。`);
-                }
-                return response.text();
-            }
-
-            function getBlocks(url, fresh) {
-                if (!fresh && blockCache.has(url)) {
-                    return blockCache.get(url);
-                }
-                const pending = fetchText(url, fresh).then(parseBlocks);
-                blockCache.set(url, pending);
-                pending.catch(() => {
-                    if (blockCache.get(url) === pending) {
-                        blockCache.delete(url);
-                    }
-                });
-                return pending;
-            }
-
-            function pumpFetchPool() {
-                while (fetchPool.active < FETCH_CONCURRENCY && fetchPool.queue.length > 0) {
-                    const job = fetchPool.queue.shift();
-                    fetchPool.active += 1;
-                    getBlocks(job.url).then(job.resolve, job.reject).finally(() => {
-                        fetchPool.active -= 1;
-                        pumpFetchPool();
-                    });
-                }
-            }
-
-            function getBlocksQueued(url) {
-                if (blockCache.has(url)) {
-                    return blockCache.get(url);
-                }
-                return new Promise((resolve, reject) => {
-                    fetchPool.queue.push({ url, resolve, reject });
-                    pumpFetchPool();
-                });
             }
 
             /* ---------- 書籤 ---------- */
@@ -1670,7 +2064,7 @@
                             popLayer();
                             content.scrollToBlock(null);
                         } else {
-                            replaceTop(createContentScreen(weeklyChapter, null, false));
+                            replaceTop(createContentScreen(weeklyChapter, null));
                         }
                     } },
                 ];
@@ -1761,58 +2155,37 @@
             }
 
             function createListScreen() {
-                const { bar } = buildTitleBar(APP_TITLE, { menu: () => openOptionsMenu(null) });
+                const { bar } = buildTitleBar(settings.title, { menu: () => openOptionsMenu(null) });
                 const list = h('div', { class: 'listView peru' });
                 const el = h('section', { class: 'screen' }, bar, list);
-                const pendingNames = [];
-                let namesRequested = false;
 
-                const addRow = (item, presetName) => {
-                    const name = h('span', { class: 'name', text: presetName || '' });
+                const addRow = (item, name) => {
                     list.append(h('div', {
                         class: 'topicRow',
                         role: 'button',
                         tabindex: '0',
-                        onclick: () => pushLayer(createContentScreen(item, null, false)),
-                    }, h('span', { class: 'no', text: item.chapterLabel }), name, svg(ICON_CHEVRON)));
-                    if (!presetName) {
-                        pendingNames.push({ item, name });
-                    }
+                        onclick: () => pushLayer(createContentScreen(item, null)),
+                    }, h('span', { class: 'no', text: item.chapterLabel }), h('span', { class: 'name', text: name }), svg(ICON_CHEVRON)));
                 };
 
                 list.append(h('div', { class: 'listHead', text: `本週進度（${weeklyChapter.seriesLabel}）` }));
-                addRow(weeklyChapter, weeklyTopic);
+                addRow(weeklyChapter, weeklyTopic || weeklyChapter.topic);
                 seriesGroups.forEach((group) => {
                     list.append(h('div', { class: 'listHead', text: group.label }));
-                    group.items.forEach((item) => addRow(item, ''));
+                    group.items.forEach((item) => addRow(item, item.topic));
                 });
                 activateOnEnter(list, '.topicRow');
 
-                return {
-                    kind: 'screen',
-                    el,
-                    onShow() {
-                        if (namesRequested) {
-                            return;
-                        }
-                        namesRequested = true;
-                        pendingNames.forEach(({ item, name }) => {
-                            getBlocksQueued(item.url).then((blocks) => {
-                                name.textContent = topicTitle(blocks);
-                            }, () => {});
-                        });
-                    },
-                };
+                return { kind: 'screen', el };
             }
 
-            function createContentScreen(startChapter, startBlock, fresh) {
+            function createContentScreen(startChapter, startBlock) {
                 let chapter = startChapter;
-                let blocks = null;
-                let loadToken = 0;
+                let pendingBlock;
 
                 const api = {
                     chapter: () => chapter,
-                    sections: () => (blocks || [])
+                    sections: () => chapter.blocks
                         .map((block, index) => ({ text: block.text, block: index, heading: block.heading }))
                         .filter((section) => section.heading && !/^\d+$/.test(section.text)),
                     scrollToBlock,
@@ -1842,7 +2215,7 @@
 
                 function render() {
                     const fragment = document.createDocumentFragment();
-                    blocks.forEach((block, index) => {
+                    chapter.blocks.forEach((block, index) => {
                         if (block.heading) {
                             if (prefs.showOutline) {
                                 fragment.append(h('div', { class: 'outlineRow', text: block.text, dataset: { block: index } }));
@@ -1854,16 +2227,14 @@
                             dataset: { block: index },
                         }, h('span', { class: 'num' }), h('span', { class: 'txt', text: block.text }), svg(ICON_RIBBON)));
                     });
-                    fragment.append(h('div', { class: 'noticeRow', text: NOTICE }));
+                    fragment.append(h('div', { class: 'noticeRow', text: settings.notice }));
                     list.replaceChildren(fragment);
                 }
 
                 function rerender() {
-                    if (blocks) {
-                        const anchor = firstVisibleBlock();
-                        render();
-                        scrollToBlock(anchor);
-                    }
+                    const anchor = firstVisibleBlock();
+                    render();
+                    scrollToBlock(anchor);
                 }
 
                 function refreshMarks() {
@@ -1872,23 +2243,14 @@
                     });
                 }
 
-                async function load(block, useFresh) {
-                    const token = ++loadToken;
-                    blocks = null;
+                /* 畫面還沒掛上時量不到位置，捲動留到 onShow 再做 */
+                function show(block) {
                     titleText.textContent = `${chapter.title}${chapter === weeklyChapter ? ' （本週進度）' : ''}`;
-                    list.replaceChildren(h('div', { class: 'statusRow', text: '載入中…' }));
-                    try {
-                        const loaded = await getBlocks(chapter.url, useFresh);
-                        if (token !== loadToken) {
-                            return;
-                        }
-                        blocks = loaded;
-                        render();
+                    render();
+                    if (el.isConnected) {
                         scrollToBlock(block);
-                    } catch (error) {
-                        if (token === loadToken) {
-                            list.replaceChildren(h('div', { class: 'statusRow error', text: `錯誤: ${error.message}` }));
-                        }
+                    } else {
+                        pendingBlock = block;
                     }
                 }
 
@@ -1896,13 +2258,13 @@
                     const sibling = siblingChapter(chapter, delta);
                     if (sibling) {
                         chapter = sibling;
-                        load(null, false);
+                        show(null);
                     }
                 }
 
                 attachLongPress(list, '.verseRow, .outlineRow', (row, x, y) => {
                     const index = Number(row.dataset.block);
-                    const block = blocks[index];
+                    const block = chapter.blocks[index];
                     openPopupMenu(x, y, [
                         { label: '標記書籤', action: () => {
                             if (block.heading) {
@@ -1917,9 +2279,20 @@
                 });
 
                 contentScreens.add(api);
-                load(startBlock, fresh);
+                show(startBlock);
 
-                return { kind: 'screen', el, onClose: () => contentScreens.delete(api) };
+                return {
+                    kind: 'screen',
+                    el,
+                    onShow() {
+                        if (pendingBlock !== undefined) {
+                            const block = pendingBlock;
+                            pendingBlock = undefined;
+                            scrollToBlock(block);
+                        }
+                    },
+                    onClose: () => contentScreens.delete(api),
+                };
             }
 
             function createRefRow(ref, text, onOpen) {
@@ -1933,33 +2306,17 @@
                 const button = h('button', { class: 'gbBtn', text: '全文搜尋' });
                 const list = h('div', { class: 'listView refList' });
                 const el = h('section', { class: 'screen legacyBg' }, bar, h('div', { class: 'searchBar' }, input, button), list);
-                let searchToken = 0;
 
-                async function search(query) {
+                function search(query) {
                     if (!query) {
                         return;
                     }
-                    const token = ++searchToken;
                     store.set('searchData', query);
                     const pattern = new RegExp(normalizeForSearch(query).split(' ').map(escapeRegExp).join('[\\s\\S]*'));
-                    let done = 0;
-                    const status = h('div', { class: 'statusRow', text: `搜尋中… 0/${chapters.length}` });
-                    list.replaceChildren(status);
-
-                    const loaded = await Promise.all(chapters.map((item) => getBlocksQueued(item.url).then((blocks) => blocks, () => null).then((blocks) => {
-                        done += 1;
-                        if (token === searchToken) {
-                            status.textContent = `搜尋中… ${done}/${chapters.length}`;
-                        }
-                        return blocks;
-                    })));
-                    if (token !== searchToken) {
-                        return;
-                    }
-
                     const fragment = document.createDocumentFragment();
-                    chapters.forEach((item, chapterIndex) => {
-                        (loaded[chapterIndex] || []).forEach((block, index) => {
+
+                    chapters.forEach((item) => {
+                        item.blocks.forEach((block, index) => {
                             if (block.heading) {
                                 return;
                             }
@@ -1969,7 +2326,7 @@
                             const found = pattern.exec(block.norm);
                             if (found) {
                                 fragment.append(createRefRow(chapterRef(item), excerpt(block.text, found.index - 12),
-                                    () => pushLayer(createContentScreen(item, index, false))));
+                                    () => pushLayer(createContentScreen(item, index))));
                             }
                         });
                     });
@@ -2002,7 +2359,7 @@
                         const row = createRefRow(mark.ref, mark.text, () => {
                             const item = chapterByKey.get(mark.key);
                             if (item) {
-                                pushLayer(createContentScreen(item, mark.block, false));
+                                pushLayer(createContentScreen(item, mark.block));
                             }
                         });
                         row.dataset.id = mark.id;
@@ -2028,12 +2385,12 @@
                 const { bar } = buildTitleBar('關於', { khaki: true });
                 const body = h('div', { class: 'aboutBody' },
                     svg(ICON_EMBLEM),
-                    h('p', { text: `${APP_TITLE}\n閱讀網頁`, style: 'margin-top:0;white-space:pre-line' }),
-                    h('p', { text: NOTICE }),
-                    h('p', { text: CREDIT }),
+                    h('p', { text: `${settings.title}\n閱讀網頁`, style: 'margin-top:0;white-space:pre-line' }),
+                    h('p', { text: settings.notice }),
+                    h('p', { text: settings.credit }),
                     h('button', { class: 'gbBtn', text: '簡說', onclick: () => pushLayer(createDialog({
-                        title: `${APP_TITLE} 簡說`,
-                        message: BRIEFLY,
+                        title: `${settings.title} 簡說`,
+                        message: settings.briefly.join('\n\n'),
                         buttons: [{ label: '關閉' }],
                     })) }));
                 return { kind: 'screen', el: h('section', { class: 'screen legacyBg' }, bar, body) };
@@ -2043,12 +2400,12 @@
                 const list = h('div', { class: 'prefList' });
                 const el = h('section', { class: 'screen legacyBg' }, h('div', { class: 'windowTitle', text: '個人設定' }), list);
 
-                const addChoice = (label, options, current, onPick) => {
+                const addChoice = (label, options, name) => {
                     list.append(h('div', { class: 'prefItem', role: 'button', tabindex: '0', onclick: () => pushLayer(createDialog({
                         title: label,
-                        items: options.map(([value, text]) => ({ label: text, checked: value === current(), action: () => {
-                            onPick(value);
-                            savePrefs();
+                        items: options.map(([value, text]) => ({ label: text, checked: value === prefs[name], action: () => {
+                            prefs[name] = value;
+                            savePref(name);
                             popLayer();
                         } })),
                         buttons: [{ label: '取消' }],
@@ -2056,13 +2413,13 @@
                 };
 
                 list.append(h('div', { class: 'prefCategory', text: '畫面顯示' }));
-                addChoice('佈景主題', THEME_LIST, () => prefs.theme, (value) => { prefs.theme = value; });
-                addChoice('字體大小', FONT_SIZE_LIST, () => prefs.fontSize, (value) => { prefs.fontSize = value; });
+                addChoice('佈景主題', THEME_LIST, 'theme');
+                addChoice('字體大小', FONT_SIZE_LIST, 'fontSize');
 
                 const outline = h('div', { class: 'prefItem', role: 'checkbox', tabindex: '0', 'aria-checked': String(prefs.showOutline), onclick: () => {
                     prefs.showOutline = !prefs.showOutline;
                     outline.setAttribute('aria-checked', String(prefs.showOutline));
-                    savePrefs();
+                    savePref('showOutline');
                     contentScreens.forEach((screen) => screen.rerender());
                 } }, h('span', { class: 'label', text: '顯示綱目' }), h('span', { class: 'check' }));
                 list.append(outline);
@@ -2153,7 +2510,7 @@
                 if (group) {
                     group.items.forEach((item) => {
                         grid.append(h('button', { class: 'gbBtn', text: String(item.chapter), 'aria-label': item.title,
-                            onclick: () => pushLayer(createContentScreen(item, null, false), true) }));
+                            onclick: () => pushLayer(createContentScreen(item, null), true) }));
                     });
                 } else {
                     seriesGroups.forEach((series) => {
@@ -2174,9 +2531,29 @@
                 app.classList.toggle('wide', Math.min(app.clientWidth, app.clientHeight) >= 600);
             }
 
+            function showBootMessage(message, isError) {
+                const status = document.getElementById('bootStatus');
+                status.classList.toggle('error', isError);
+                status.textContent = message;
+                if (isError) {
+                    status.append(h('button', { class: 'gbBtn', text: '重新載入', onclick: () => window.location.reload() }));
+                }
+            }
+
+            /* 同一段公告關閉後不再出現；不論用按鈕、返回鍵或點擊外側關閉都算 */
+            function createAnnouncementDialog() {
+                const text = settings.announcement;
+                const layer = createDialog({ title: '公告', message: text, buttons: [{ label: '關閉' }] });
+                layer.onClose = () => store.set('announcementSeen', text);
+                return layer;
+            }
+
             async function start() {
+                const cached = readCachedSettings();
+                if (cached) {
+                    settings = cached;
+                }
                 loadPrefs();
-                savePrefs();
                 loadBookmarks();
                 updateLayoutClasses();
                 window.addEventListener('resize', updateLayoutClasses);
@@ -2185,21 +2562,33 @@
                     historyDepth = history.state.depth;
                 }
 
+                let stale = false;
                 try {
-                    buildChapters(await loadConfig());
-                    if (chapters.length === 0) {
-                        throw new Error('config.json 內缺少 textFileUrl 或 chapters 欄位');
+                    stale = await loadSettings(cached);
+                    loadPrefs();
+                    document.title = settings.title;
+
+                    if (settings.redirect) {
+                        window.location.replace(settings.redirect);
+                        return;
                     }
+                    if (settings.maintenance) {
+                        showBootMessage(settings.maintenance, false);
+                        return;
+                    }
+                    stale = await loadData() || stale;
                 } catch (error) {
-                    const status = document.getElementById('bootStatus');
-                    status.classList.add('error');
-                    status.textContent = `錯誤: ${error.message}`;
+                    showBootMessage(`錯誤: ${error.message}`, true);
                     return;
                 }
+                resolveWeekly();
 
                 document.getElementById('bootScreen').remove();
                 mountLayer(createListScreen());
-                mountLayer(createContentScreen(weeklyChapter, null, true));
+                mountLayer(createContentScreen(weeklyChapter, null));
+                if (settings.announcement && store.get('announcementSeen', '') !== settings.announcement) {
+                    mountLayer(createAnnouncementDialog());
+                }
                 refreshScreens();
 
                 const staleEntries = historyDepth - (layers.length - 1);
@@ -2207,6 +2596,10 @@
                     historyDepth -= staleEntries;
                     pendingPops += 1;
                     history.go(-staleEntries);
+                }
+
+                if (stale) {
+                    toast('無法更新，顯示上次的內容');
                 }
             }
 

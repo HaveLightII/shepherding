@@ -8,13 +8,15 @@ import { fileURLToPath } from 'node:url';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const WORK = path.join(os.tmpdir(), 'shepherdingTest');
 export const OUT = path.join(WORK, 'out');
+/* 預設測 site/index.html；SITE_DIR=. 改測根目錄的 index.html（GitHub Pages 緩衝期版本） */
+export const SITE_DIR = path.resolve(REPO, process.env.SITE_DIR || 'site');
 export const SITE_PORT = 8765;
 export const SITE_URL = `http://127.0.0.1:${SITE_PORT}/index.html`;
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function serve() {
-    const server = spawn('python3', ['-m', 'http.server', String(SITE_PORT), '--bind', '127.0.0.1', '--directory', path.join(REPO, 'site')], { stdio: 'ignore' });
+    const server = spawn('python3', ['-m', 'http.server', String(SITE_PORT), '--bind', '127.0.0.1', '--directory', SITE_DIR], { stdio: 'ignore' });
     for (let i = 0; i < 40; i += 1) {
         await sleep(150);
         try { if ((await fetch(SITE_URL)).ok) return server; } catch (e) { /* 尚未就緒 */ }

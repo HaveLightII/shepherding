@@ -11,7 +11,7 @@
 ## 閱讀網址
 
 - 新網址：<https://shepherding.shareuser-se7510.workers.dev/>
-- 舊網址：`https://havelightii.github.io/shepherding/`。目前是緩衝期，頁面最上方有一列可關閉的提示與「前往新網址」按鈕；緩衝期結束後停用。
+- 舊網址：`https://havelightii.github.io/shepherding/`。目前是緩衝期，內容與新網址相同，頁面最上方多一列可關閉的提示與「前往新網址」按鈕；緩衝期結束後停用。
 
 書籤與個人設定存在瀏覽器裡，並且跟著網域走，不會從舊網址帶到新網址。
 
@@ -23,7 +23,7 @@
 | 設定 | Google 試算表 `config` | 本週進度、排程、標題、宣告、公告等，日後的調整都在這裡做 |
 | 資料 | Google 試算表 `data` | 全部篇目的文字，一列一段 |
 
-網頁以 `https://docs.google.com/spreadsheets/d/<檔案 ID>/export?format=csv` 讀取兩份試算表，所以兩份都要設成「知道連結的任何人可檢視」。網頁執行時不會連到 GitHub，本儲存庫只是腳本與原始文字檔的存放處。
+網頁以 `https://docs.google.com/spreadsheets/d/<檔案 ID>/export?format=csv` 讀取兩份試算表，所以兩份都要設成「知道連結的任何人可檢視」。網頁執行時不會向 GitHub 讀取任何設定或資料，本儲存庫只是網頁原始檔與腳本的存放處，不含各篇文字檔。
 
 訪客的瀏覽器會存下上次讀到的設定與資料；試算表一時讀不到時，顯示上次的內容。
 
@@ -31,14 +31,14 @@
 
 | 路徑 | 說明 |
 | --- | --- |
-| `data/` | 轉換完成的文字檔 `AXX_XXs.txt`（系列 01 至 06，每系列 16 篇），是資料試算表的來源 |
-| `site/index.html` | 新版閱讀網頁，上傳到 Cloudflare 的唯一檔案 |
+| `site/index.html` | 閱讀網頁，上傳到 Cloudflare 的唯一檔案 |
+| `index.html` | GitHub Pages 緩衝期版本：內容與 `site/index.html` 相同，只多了搬家提示列與舊書籤的格式轉換 |
 | `tools/buildCsv.py` | 把 `data/` 合併成 `export/data.csv` |
 | `tools/csvToXlsx.py` | 把 CSV 轉成每格都是純文字的 xlsx，供 rclone 匯入成 Google 試算表 |
-| `tools/test/` | 新版網頁的自動測試 |
-| `dumpAll.py` | 批次下載、轉檔全部系列，並重新產生舊版用的 `config.json` |
+| `tools/test/` | 閱讀網頁的自動測試 |
+| `dumpAll.py` | 批次下載、轉檔全部系列到 `data/`（`AXX_XXs.txt`，系列 01 至 06，每系列 16 篇），是資料試算表的來源 |
 | `dump.sh` | 下載單篇的 shell 腳本 |
-| `index.html`、`config.json`、`title.py` | 舊版（GitHub Pages）閱讀網頁、它的設定檔與進度腳本，緩衝期結束後不再使用 |
+| `title.py` | 舊版的進度腳本，用來改 `config.json`；`config.json` 已移除，這支腳本不再有作用 |
 | `heritage/` | 舊版程式與網頁（`shepher.py`、`autoDump-x.sh`、`index_v2.html`、`autodump.tar.gz`），僅供留存 |
 
 ## 環境需求
@@ -98,6 +98,8 @@
 
 ### 更新資料
 
+各篇文字檔不放在儲存庫裡，`data/` 與 `config.json` 都列在 `.gitignore`。要更新資料時，先從來源網站重新下載，再匯出並上傳：
+
 ```sh
 python3 dumpAll.py
 python3 tools/buildCsv.py
@@ -105,7 +107,7 @@ python3 tools/csvToXlsx.py export/data.csv export/data.xlsx data 8,8,8,6,120
 rclone copy export/data.xlsx "shareuser.se7510:公開資料夾/shepherding/" --drive-import-formats xlsx
 ```
 
-- 第 1 行：有新篇目時才需要，重新下載並轉檔到 `data/`。
+- 第 1 行：下載並轉檔全部系列到 `data/`。
 - 第 2 行：合併成 `export/data.csv`，並檢查每篇的題號與篇題；有例外時會列出並以錯誤結束。
 - 第 3 行：轉成純文字格式的 xlsx。
 - 第 4 行：同名重傳會就地更新，檔案 ID 與共用設定不變，但工作表的 gid 會換新，所以 `config` 裡 `data` 列的 gid 要留白。
@@ -118,7 +120,13 @@ rclone copy export/data.xlsx "shareuser.se7510:公開資料夾/shepherding/" --d
 
 ```sh
 node tools/test/run.mjs
+SITE_DIR=. node tools/test/run.mjs
 ```
+
+- 第 1 行：測 `site/index.html`。
+- 第 2 行：改測根目錄的 `index.html`（GitHub Pages 緩衝期版本）。
+
+測試資料取自 `data/`；沒有這個資料夾時改為下載線上的資料試算表。
 
 ## 閱讀網頁
 
@@ -137,11 +145,18 @@ node tools/test/run.mjs
 - 佈景主題預設為「夜間黑」。設定與書籤存在瀏覽器的 localStorage，換裝置或清除網站資料後不會保留。
 - 選單圖示、核取方塊與單選鈕圖形取自 Android Open Source Project，依 Apache License 2.0 使用。
 
-## 舊版（GitHub Pages，緩衝期間）
+## GitHub Pages 版本（緩衝期間）
 
-根目錄的 `index.html` 從本儲存庫的 `config.json` 與 `data/` 讀取內容，只在緩衝期間保留。這段期間若要讓舊網址的進度跟著更新，仍須照下面的方式設定並推送；新網址的進度則只看設定試算表，兩邊互不影響。
+根目錄的 `index.html` 與 Cloudflare 上的網頁是同一支程式，讀同一份設定試算表與資料試算表，所以進度只要改設定試算表，兩個網址會一起更新。它只多了兩樣東西：
 
-本儲存庫改為私人或舊版頁面下架後，舊網址就不能使用，新網址不受影響。
+- 最上方的搬家提示列與「前往新網址」按鈕。關閉後，同一個分頁內不再顯示；下次開啟會再出現。
+- 開啟時把舊版留在瀏覽器裡的書籤轉成現在的格式，舊訪客的書籤與個人設定在舊網址仍可使用。
+
+原本由 GitHub 提供的 `config.json`、`data/` 各篇文字檔與 `data.tar.gz` 已自儲存庫移除，舊版的進度腳本 `title.py` 因此不再有作用。
+
+本儲存庫改為私人或這個頁面下架後，舊網址就不能使用，新網址不受影響。
+
+## 下載與轉檔
 
 ### 下載單篇
 
@@ -159,42 +174,13 @@ chmod +x autoDump.sh
 python3 dumpAll.py
 python3 dumpAll.py --series-count 6 --chapters-per-series 16
 python3 dumpAll.py --delay 1.0
-python3 dumpAll.py --push
 ```
 
-- 文字檔輸出至 `./data`，並產生全新的 `config.json`。
+- 文字檔輸出至 `./data`。
 - 來源網站若缺少某一篇，該篇會被跳過並印出警告，不會中斷整個批次。
 - `--delay` 為每篇下載間隔秒數，預設 0.5。
-- `--push` 於完成後自動執行 `git add`、`commit`、`push`。
-- 重新產生 `config.json` 會清除本週主題文字，執行後請再跑一次 `title.py`。
-
-### 設定舊版的本週進度
-
-```sh
-python3 title.py
-python3 title.py --series 02 --chapter 07 --topic 生命的話
-python3 title.py --order desc
-```
-
-- 不帶參數時會以互動方式詢問系列、章節與主題文字。
-- 該篇必須已存在於 `config.json`，本程式只切換預設，不會下載新內容。
-- 該篇會置頂並成為預設，其餘篇目依系列、章節編號排序：預設由小到大，`--order desc` 改為由大到小。
-- 主題文字寫入 `config.json` 的 `weeklyTopic`，留白則移除。
-- 程式不會自動推送，修改後請自行 `git commit` 並 `git push`，舊網址才會更新。
-
-### `config.json` 格式
-
-```json
-{
-    "textFileUrl": "本週進度文字檔的網址",
-    "weeklyTopic": "本週主題文字（可省略）",
-    "chapters": {
-        "系列六 第十二題": "文字檔網址"
-    }
-}
-```
-
-`textFileUrl` 對應的篇目即為本週進度，且位於 `chapters` 的第一項。
+- 程式仍會順帶產生舊版用的 `config.json`，現在已用不到，也不會被提交。
+- `--push` 是舊版流程用的，會把工作目錄裡所有未忽略的變更一併提交並推送，請不要再使用。
 
 ## 致謝
 
