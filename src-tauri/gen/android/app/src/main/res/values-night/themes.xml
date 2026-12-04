@@ -1,7 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
     <style name="Theme.shepherding" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- 網頁底色是黑色，視窗底色一致才不會在載入前閃白 -->
         <item name="android:windowBackground">@color/black</item>
     </style>
 </resources>

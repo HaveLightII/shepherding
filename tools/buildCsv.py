@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""
-把 data/ 的各篇文字檔合併成一份 data.csv，供匯入「資料」試算表。
-
-用法：
-    python3 tools/buildCsv.py [文字檔資料夾] [輸出資料夾]
-
-預設讀取倉庫的 data/，輸出到倉庫的 export/data.csv。
-
-欄位：series、chapter、order、kind、text
-    order  該篇內的段落順序，從 0 起算
-    kind   t 篇題（每篇一列）、h 小標題、p 內文
-
-判斷規則：不含 、，。；：（）『』 任一標點的段落是標題；每篇第二個標題段是篇題。
-篇題本身含標點的篇目，在原始文字檔裡會和下一段經節黏在一起，列在 titleSplits，
-匯出時拆成獨立一列。
-"""
-
 import csv
 import re
 import sys

@@ -1,21 +1,9 @@
 #!/usr/bin/env python3
 """
-把 CSV 轉成「每一格都是純文字」的 xlsx，再用 rclone 匯入成 Google 試算表。
-這樣日期、數字與 1.0 這類值不會被試算表自動改寫。
+把 CSV 轉成每一格都是純文字的 xlsx。
 
 用法：
     python3 tools/csvToXlsx.py <來源.csv> <輸出.xlsx> <工作表名稱> <各欄寬度，以逗號分隔> [補到幾列]
-
-範例（資料）：
-    python3 tools/buildCsv.py
-    python3 tools/csvToXlsx.py export/data.csv export/data.xlsx data 8,8,8,6,120
-    rclone copy export/data.xlsx "shareuser.se7510:公開資料夾/shepherding/" --drive-import-formats xlsx
-
-同名重傳會就地更新，檔案 ID 與共用設定不變，但工作表的 gid 會換新。
-所以設定試算表裡 data 列的 gid 要留白，頁面才會讀第一個工作表。
-重傳後記得改設定試算表 data 列的版本字串，訪客才會重新下載。
-
-「補到幾列」會把空白列也設成純文字格式，供日後手動新增列用（設定試算表用 200）。
 """
 
 import csv
@@ -66,7 +54,6 @@ cols = "".join(
     f'<col min="{idx + 1}" max="{idx + 1}" width="{width}" style="1" customWidth="1"/>' for idx, width in enumerate(widths)
 )
 
-# 樣式 1 的 numFmtId 49 就是「@」，也就是純文字
 parts = {
     "[Content_Types].xml": head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'

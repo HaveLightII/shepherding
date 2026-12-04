@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""
-batchDumpAll.py
-
-一次下載、轉換「6 個系列、每系列 16 篇」的牧養材料，並輸出：
-  1. ./data/A{系列2碼}_{章節2碼}s.txt（例如 A03_09s.txt）
-  2. 一份全新、完整的 config.json（含所有成功下載的篇目）
-
-排序規則：新產生的 config.json 以「系列由大到小、同系列內章節由大到小」排列，
-最上面（也是 textFileUrl 預設值）為系列/章節數字最大的那一篇。
-
-注意：
-  - 來源網站不一定每個系列都恰好有 16 篇，遇到 404 或轉檔失敗會印出警告並跳過，
-    不會中斷整個批次；最終 config.json 只會收錄「真正下載成功」的篇目。
-  - 因為需要對外連線抓取 PDF，本程式必須在你自己有網路的環境（本機、伺服器、
-    GitHub Actions 等）執行，無法在這裡（雲端沙盒）直接跑出真正結果。
-
-用法：
-    python3 batchDumpAll.py
-    python3 batchDumpAll.py --series-count 6 --chapters-per-series 16
-    python3 batchDumpAll.py --delay 1.0        # 每篇下載間隔秒數，避免對來源網站太密集
-    python3 batchDumpAll.py --push             # 全部完成後自動 git add/commit/push
-"""
-
 import argparse
 import json
 import re
@@ -61,7 +38,6 @@ def cleanDumpedText(rawTxtFile: Path) -> str:
 
     cleanedLines = [re.sub(r"background\s*image", "", line, flags=re.IGNORECASE) for line in rawLines]
 
-    # 移除開頭的空白行，以及排在題號之前的頁碼
     while cleanedLines and (not cleanedLines[0].strip() or cleanedLines[0].strip().isdigit()):
         cleanedLines.pop(0)
 
@@ -99,7 +75,6 @@ def cleanDumpedText(rawTxtFile: Path) -> str:
 
 
 def downloadAndConvertOne(seriesNum: str, chapterNum: str, dataDir: Path) -> Path | None:
-    """下載並轉檔單篇；失敗回傳 None 並印出警告，不中斷批次。"""
     baseName = f"A{seriesNum}_{chapterNum}"
     pdfFile = Path(f"{baseName}.pdf")
     htmlFile = Path(f"{baseName}-html.html")
@@ -184,7 +159,6 @@ def main() -> None:
     if not successes:
         sys.exit("沒有任何篇目下載成功，未產生 config.json。")
 
-    # 系列由大到小、章節由大到小排序，最新的排最上面
     successes.sort(key=lambda item: (item[0], item[1]), reverse=True)
 
     chapters = {}

@@ -1,4 +1,3 @@
-/* 用 Chrome DevTools Protocol 驅動 headless Chrome 的小工具，供 run.mjs 使用。不需要安裝任何套件 */
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -8,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const WORK = path.join(os.tmpdir(), 'shepherdingTest');
 export const OUT = path.join(WORK, 'out');
-/* 預設測 site/index.html；SITE_DIR=. 改測根目錄的 index.html（GitHub Pages 緩衝期版本） */
 export const SITE_DIR = path.resolve(REPO, process.env.SITE_DIR || 'site');
 export const SITE_PORT = 8765;
 export const SITE_URL = `http://127.0.0.1:${SITE_PORT}/index.html`;
@@ -19,12 +17,11 @@ export async function serve() {
     const server = spawn('python3', ['-m', 'http.server', String(SITE_PORT), '--bind', '127.0.0.1', '--directory', SITE_DIR], { stdio: 'ignore' });
     for (let i = 0; i < 40; i += 1) {
         await sleep(150);
-        try { if ((await fetch(SITE_URL)).ok) return server; } catch (e) { /* 尚未就緒 */ }
+        try { if ((await fetch(SITE_URL)).ok) return server; } catch (e) {  }
     }
     throw new Error('http.server 沒有啟動');
 }
 
-/* net.handle(url) 回傳 { status, body } 或 { fail: true }；回傳 null 表示放行到真實網路 */
 export async function launch({ width = 412, height = 915, dpr = 2, mobile = true, port = 9341, net = null } = {}) {
     await mkdir(OUT, { recursive: true });
     const profile = await mkdtemp(path.join(WORK, 'profile-'));
@@ -92,7 +89,7 @@ export async function launch({ width = 412, height = 915, dpr = 2, mobile = true
     const waitFor = async (expression, timeout = 8000, label = expression) => {
         const until = Date.now() + timeout;
         while (Date.now() < until) {
-            try { if (await evaluate(expression)) return; } catch (e) { /* 換頁中 */ }
+            try { if (await evaluate(expression)) return; } catch (e) {  }
             await sleep(80);
         }
         throw new Error('等不到：' + label);
@@ -142,6 +139,6 @@ export async function launch({ width = 412, height = 915, dpr = 2, mobile = true
     const texts = (selector) => evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter(${VIS}).map((e) => e.textContent)`);
     const back = async () => { await evaluate('setTimeout(() => history.back(), 0)'); await sleep(700); };
     const state = () => evaluate(`(() => { const vis = ${VIS}; const screens = [...document.querySelectorAll('#app > .screen')]; const top = screens.filter(vis).pop(); const boot = document.getElementById('bootStatus'); return { screens: screens.length, overlays: document.querySelectorAll('#app > .overlay').length, title: top ? (top.querySelector('.titleText, .windowTitle') || {}).textContent : null, rows: top ? top.querySelectorAll('.listView > *, .jumpGrid > *, .prefList > *').length : 0, boot: boot ? boot.textContent : null, bootError: boot ? boot.classList.contains('error') : false, toast: (document.querySelector('.toast.show') || {}).textContent || '', theme: document.getElementById('app').dataset.theme, fs: document.getElementById('app').style.getPropertyValue('--fs'), depth: history.state && history.state.depth, href: location.href, docTitle: document.title }; })()`);
-    const close = async () => { try { await send('Browser.close'); } catch (e) { /* 已關閉 */ } chrome.kill(); await sleep(300); await rm(profile, { recursive: true, force: true }).catch(() => {}); };
+    const close = async () => { try { await send('Browser.close'); } catch (e) {  } chrome.kill(); await sleep(300); await rm(profile, { recursive: true, force: true }).catch(() => {}); };
     return { send, evaluate, waitFor, goto, reload, shot, tap, tapSel, tapText, texts, longPress, rightClick, drag, center, back, state, logs, requested, close, READY };
 }

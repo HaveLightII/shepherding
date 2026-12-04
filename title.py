@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""
-setWeeklyDefault.py
-
-詢問使用者「本週進度」是系列幾、第幾題（以及可選的本週主題文字），
-並將這個篇題同步設為：
-  1. config.json 的預設篇目（"textFileUrl"，並置頂於 "chapters"；
-     其餘篇目依系列、章節編號排序，另寫入 "weeklyTopic"）
-  2. index.html 的：
-     - <noscript> 內的 meta refresh 網址
-     - 工具列上方的 #toolbarTitle 顯示文字（"牧養材料 本週進度 系列X 第Y題 主題文字"）
-
-前提：該篇題必須已經存在於 config.json 的 "chapters" 裡
-（也就是已經用 oneClickDump.py / batchDumpAll.py 下載轉檔過），
-本程式只負責「切換預設」，不會下載新內容。
-
-用法：
-    python3 setWeeklyDefault.py
-    python3 setWeeklyDefault.py --series 02 --chapter 07 --topic 生命的話
-    python3 setWeeklyDefault.py --order desc
-"""
-
 import argparse
 import json
 import re
@@ -54,7 +33,6 @@ def saveConfig(configPath: Path, config: dict) -> None:
 
 
 def chapterSortKey(item: tuple[str, str]) -> tuple[int, int]:
-    """由網址中的 A{系列}_{章節}s.txt 取出數字作為排序依據；無法解析者排最後。"""
     match = re.search(r"A(\d+)_(\d+)s\.txt$", item[1])
     if match is None:
         return (10**6, 0)
@@ -62,7 +40,6 @@ def chapterSortKey(item: tuple[str, str]) -> tuple[int, int]:
 
 
 def setDefaultChapter(config: dict, chapterTitle: str, descending: bool) -> str:
-    """把指定篇題置頂並設為預設，其餘依序排列，回傳該篇的網址。"""
     chapters = config.get("chapters", {})
 
     if chapterTitle not in chapters:
