@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c2925a"/>
+      <stop offset="1" stop-color="#9c6d36"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="212" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(1.12) translate(-512 -512)">
+    <path d="M512 356 C450 312 352 300 268 324 L268 688 C352 664 450 676 512 720 Z" fill="#fae9d2"/>
+    <path d="M512 356 C574 312 672 300 756 324 L756 688 C672 664 574 676 512 720 Z" fill="#f2dcbc"/>
+    <path d="M268 688 C352 664 450 676 512 720 C574 676 672 664 756 688 L756 716 C672 692 574 704 512 748 C450 704 352 692 268 716 Z" fill="#604c3e"/>
+    <path d="M512 356 L512 720" stroke="#604c3e" stroke-width="10" stroke-linecap="round"/>
+    <g fill="none" stroke="#b28145" stroke-width="16" stroke-linecap="round">
+      <path d="M318 404 C372 392 426 398 468 418"/>
+      <path d="M318 468 C372 456 426 462 468 482"/>
+      <path d="M318 532 C372 520 426 526 468 546"/>
+      <path d="M318 596 C372 584 426 590 468 610"/>
+      <path d="M556 418 C598 398 652 392 706 404"/>
+      <path d="M556 482 C598 462 652 456 706 468"/>
+      <path d="M556 546 C598 526 652 520 706 532"/>
+    </g>
+    <path d="M636 306 L700 310 L700 452 L668 424 L636 452 Z" fill="#604c3e"/>
+  </g>
+</svg>

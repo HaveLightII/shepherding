@@ -1,0 +1,6 @@
+/target/
+/gen/schemas/
+.kotlin/
+*.jks
+*.keystore
+keystore.properties

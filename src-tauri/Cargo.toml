@@ -1,0 +1,23 @@
+[package]
+name = "shepherding"
+version = "0.1.0"
+description = "牧養材料閱讀 App"
+authors = ["HaveLightII"]
+edition = "2021"
+
+[lib]
+name = "shepherding_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "shepherding",
+  "version": "0.1.0",
+  "identifier": "io.github.havelightii.shepherding",
+  "build": {
+    "removeUnusedCommands": true,
+    "frontendDist": [
+      "../site/index.html"
+    ]
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "牧養材料",
+        "width": 480,
+        "height": 760,
+        "minWidth": 320,
+        "minHeight": 480,
+        "backgroundColor": "#000000"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data:",
+        "connect-src": "ipc: http://ipc.localhost https:",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      },
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "category": "Education",
+    "shortDescription": "牧養材料閱讀 App",
+    "longDescription": "牧養材料的閱讀程式。篇目內容與本週進度於執行時自 Google 試算表讀取，並在本機保留上次讀到的內容。",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/shepherding.desktop"
+      }
+    }
+  }
+}

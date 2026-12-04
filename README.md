@@ -36,6 +36,7 @@
 | `tools/buildCsv.py` | 把 `data/` 合併成 `export/data.csv` |
 | `tools/csvToXlsx.py` | 把 CSV 轉成每格都是純文字的 xlsx，供 rclone 匯入成 Google 試算表 |
 | `tools/test/` | 閱讀網頁的自動測試 |
+| `src-tauri/` | Tauri 2 專案：把 `site/index.html` 包成 Linux 桌面程式（`.deb`）與 Android App（`.apk`） |
 | `dumpAll.py` | 批次下載、轉檔全部系列到 `data/`（`AXX_XXs.txt`，系列 01 至 06，每系列 16 篇），是資料試算表的來源 |
 | `dump.sh` | 下載單篇的 shell 腳本 |
 | `title.py` | 舊版的進度腳本，用來改 `config.json`；`config.json` 已移除，這支腳本不再有作用 |
@@ -155,6 +156,61 @@ SITE_DIR=. node tools/test/run.mjs
 原本由 GitHub 提供的 `config.json`、`data/` 各篇文字檔與 `data.tar.gz` 已自儲存庫移除，舊版的進度腳本 `title.py` 因此不再有作用。
 
 本儲存庫改為私人或這個頁面下架後，舊網址就不能使用，新網址不受影響。
+
+## 桌面與 Android App
+
+`src-tauri/` 是 Tauri 2 專案，把 `site/index.html` 包成 Linux 桌面程式與 Android App。App 沒有另外維護一份網頁：`tauri.conf.json` 的 `frontendDist` 直接指向 `../site/index.html`，建置時內嵌進執行檔，`site/index.html` 本身不會被改動。
+
+- App 與網站讀同一份設定試算表與資料試算表，進度照常只改設定試算表，不必重建 App。`site/index.html` 換版時才需要重建。
+- 書籤、個人設定與上次讀到的內容存在 App 自己的資料裡，與瀏覽器裡的網站互不相通。
+- App 不使用 Tauri 的原生命令，也沒有 capability。`tauri.conf.json` 另外套了一份內容安全政策（CSP）：指令碼只允許內建頁面本身，連線只允許 `https:`。
+- 設定試算表的 `redirect` 在 App 裡同樣生效，App 會改開那個網址。
+- 桌面版的套件名稱與執行檔是 `shepherding`，選單裡顯示的名稱「牧養材料」寫在 `src-tauri/linux/shepherding.desktop`；Android 版顯示的名稱寫在 `src-tauri/gen/android/app/src/main/res/values/strings.xml`。
+- Android 原生專案 `src-tauri/gen/android/` 已納入儲存庫，不需要再初始化。其中 `MainActivity.kt`、`AndroidManifest.xml`、`themes.xml` 與 `strings.xml` 改過：網頁本身不會避開系統列，所以由原生端把網頁縮進狀態列、導覽列、瀏海與螢幕鍵盤以外的範圍，系統列固定為黑底。重新初始化會蓋掉這些修改。
+
+### 建置環境
+
+- Rust 與 Tauri CLI 2.13.0（`cargo tauri`）。
+- `.deb`：`libwebkit2gtk-4.1-dev` 等 Tauri 在 Linux 的建置相依套件。
+- `.apk`：JDK 17、Android SDK 與 NDK，並設定 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`；Rust 另需 `aarch64-linux-android` target。
+
+```sh
+cargo install tauri-cli --version 2.13.0 --locked
+rustup target add aarch64-linux-android
+```
+
+### 建置 .deb
+
+```sh
+cd src-tauri
+cargo tauri build
+```
+
+成品在 `src-tauri/target/release/bundle/deb/shepherding_0.1.0_amd64.deb`。
+
+### 建置 .apk
+
+```sh
+cd src-tauri
+cargo tauri android build --apk --target aarch64
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --v4-signing-enabled false --out ../dist/shepherding_0.1.0_arm64-v8a.apk gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+```
+
+- 第 2 行：只建置 ARM64-v8a 的 release APK，產物未簽章，不能直接安裝。輸出檔名雖然有 `universal`，裡面只含這一種 ABI。
+- 第 3 行：以本機的 Android debug 金鑰簽章，輸出到 `dist/`（要先建立這個資料夾）。這只適合自用與測試；要公開發布請改用自己保管的正式金鑰，金鑰與密碼不要提交到儲存庫。
+
+已安裝的 App 只能用同一把金鑰簽的新版覆蓋安裝；換金鑰就得先移除舊版，App 裡的書籤與設定會一併消失。
+
+### 更換圖示
+
+圖示來源是 `src-tauri/iconSource/` 的兩個 SVG（`icon.svg` 是桌面與舊版 Android 用的整張圖示，`iconForeground.svg` 是 Android 自適應圖示的前景）。修改後重新產生：
+
+```sh
+cd src-tauri
+cargo tauri icon iconSource/icon.json
+```
+
+這個指令也會產生 iOS、macOS 與 Windows 用的圖示，目前用不到，可以刪除。
 
 ## 下載與轉檔
 

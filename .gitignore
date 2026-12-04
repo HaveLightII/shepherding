@@ -6,3 +6,4 @@ A0*.html
 export/
 data/
 config.json
+dist/
